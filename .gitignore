@@ -8,3 +8,12 @@ upload_result.json
 /uploads
 IMPLEMENTATION_PLAN.md
 REVISED_PLAN.md
+.venv/
+venv/
+.pytest_cache/
+*.sqlite3*
+outputs/
+proposals/*
+!proposals/.gitkeep
+.env.*
+!.env.example

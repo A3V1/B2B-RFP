@@ -22,7 +22,7 @@ async def upload_rfp(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="No filename provided")
 
     ext = os.path.splitext(file.filename)[1].lower()
-    if ext not in [".pdf", ".docx", ".doc"]:
+    if ext not in [".pdf", ".docx"]:
         raise HTTPException(status_code=400, detail="Unsupported file type")
 
     # Generate unique RFP number
@@ -180,6 +180,9 @@ def analyze_rfp_sync(rfp_id: int):
             status_code=400,
             detail="RFP text not extracted. Call /extract first."
         )
+
+    if not settings.OPENROUTER_API_KEY.strip():
+        raise HTTPException(status_code=503, detail="Set OPENROUTER_API_KEY in .env and restart the server to enable AI analysis.")
 
     try:
         # Update status

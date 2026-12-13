@@ -1,13 +1,28 @@
 let currentRfpId = null, currentFile = null, analysisData = null;
 let rfpList = JSON.parse(localStorage.getItem('rfpList') || '[]');
 
-document.addEventListener('DOMContentLoaded', () => { renderRfpHistory(); setupUpload(); });
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.nav-item').forEach(button => {
+        button.addEventListener('click', () => showView(button.dataset.view));
+    });
+    showView('upload');
+    renderRfpHistory();
+    setupUpload();
+});
 
 function showView(viewName) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     document.getElementById(`view-${viewName}`).classList.add('active');
-    document.querySelector(`.nav-item[onclick="showView('${viewName}')"]`).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(button => {
+        const active = button.dataset.view === viewName;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+    if (viewName === 'analyze') {
+        document.getElementById('selectedDocument').textContent =
+            rfpList.find(item => item.id === currentRfpId)?.name || 'Upload a document or select a recent RFP.';
+    }
+    window.scrollTo(0, 0);
 }
 
 function setupUpload() {
@@ -15,13 +30,16 @@ function setupUpload() {
     zone.addEventListener('click', () => input.click());
     zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); });
+    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if (!zone.disabled) handleFile(e.dataTransfer.files[0]); });
     input.addEventListener('change', e => handleFile(e.target.files[0]));
 }
 
 function handleFile(file) {
-    if (!file || !file.name.match(/\.(pdf|docx|doc)$/i)) { showToast('Invalid file type. Use PDF or DOCX', 'error'); return; }
+    if (!file) return;
+    if (!file.name.match(/\.(pdf|docx)$/i)) { showToast('Invalid file type. Use PDF or DOCX', 'error'); return; }
     currentFile = file;
+    document.getElementById('extractedTextCard').classList.add('hidden');
+    document.querySelector('#filePreview > i').className = /\.pdf$/i.test(file.name) ? 'fas fa-file-pdf' : 'fas fa-file-word';
     document.getElementById('fileName').textContent = file.name;
     document.getElementById('fileSize').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
     document.getElementById('filePreview').classList.remove('hidden');
@@ -38,7 +56,9 @@ function clearFile() {
 async function uploadFile() {
     if (!currentFile) return;
     const btn = document.getElementById('uploadBtn');
-    btn.disabled = true;
+    const zone = document.getElementById('uploadZone');
+    const remove = document.querySelector('#filePreview button');
+    zone.disabled = remove.disabled = btn.disabled = true;
     btn.innerHTML = '<div class="spinner"></div> Uploading...';
 
     try {
@@ -65,7 +85,8 @@ async function uploadFile() {
         clearFile();
     } catch (error) { showToast(error.message, 'error'); }
 
-    btn.disabled = false;
+    zone.disabled = remove.disabled = false;
+    btn.disabled = !currentFile;
     btn.innerHTML = '<i class="fas fa-upload"></i> Upload & Extract';
 }
 
@@ -99,16 +120,27 @@ function proceedToAnalysis() {
 
 function renderRfpHistory() {
     const container = document.getElementById('rfpHistory');
-    if (rfpList.length === 0) { container.innerHTML = '<div style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px;">No RFPs uploaded yet</div>'; return; }
-    container.innerHTML = rfpList.map(rfp => `
-        <div class="rfp-item ${currentRfpId === rfp.id ? 'active' : ''}" onclick="selectRfp('${rfp.id}')">
-            <div class="rfp-item-name">${rfp.name}</div>
-            <div class="rfp-item-meta"><span>${new Date(rfp.date).toLocaleDateString()}</span><span class="rfp-status status-${rfp.status}">${rfp.status}</span></div>
-        </div>
-    `).join('');
+    container.replaceChildren();
+    if (!rfpList.length) {
+        container.textContent = 'No documents yet';
+        return;
+    }
+    for (const rfp of rfpList.slice(0, 10)) {
+        const item = document.createElement('button');
+        item.className = 'rfp-item';
+        item.classList.toggle('active', currentRfpId === rfp.id);
+        item.innerHTML = '<span class="rfp-item-name"></span><span class="rfp-item-meta"><time></time><span class="rfp-status"></span></span>';
+        item.querySelector('.rfp-item-name').textContent = rfp.name;
+        item.querySelector('time').textContent = new Date(rfp.date).toLocaleDateString();
+        const status = item.querySelector('.rfp-status');
+        status.textContent = rfp.status;
+        status.classList.add(`status-${rfp.status}`);
+        item.addEventListener('click', () => selectRfp(rfp.id));
+        container.append(item);
+    }
 }
 
-function selectRfp(id) { currentRfpId = id; renderRfpHistory(); showView('analyze'); }
+function selectRfp(id) { document.getElementById('extractedTextCard').classList.add('hidden'); currentRfpId = id; renderRfpHistory(); showView('analyze'); }
 
 const agents = ['parser', 'analyzer', 'matcher', 'scorer', 'response'];
 
@@ -124,8 +156,12 @@ function setAgentState(index, state) {
 
 function addLog(message, type = 'info') {
     const log = document.getElementById('agentLog');
-    const colors = { info: 'var(--text)', success: 'var(--success)', error: 'var(--danger)', warning: 'var(--orange)' };
-    log.innerHTML += `<div style="color: ${colors[type]}; margin-bottom: 4px;">[${new Date().toLocaleTimeString()}] ${message}</div>`;
+    const colors = { info: 'var(--text)', success: 'var(--success)', error: 'var(--danger)', warning: 'var(--accent)' };
+    const entry = document.createElement('div');
+    entry.style.color = colors[type];
+    entry.style.marginBottom = '4px';
+    entry.textContent = `[${new Date().toLocaleTimeString()}] ${type.toUpperCase()}  ${message}`;
+    log.append(entry);
     log.scrollTop = log.scrollHeight;
 }
 
@@ -137,30 +173,31 @@ async function runAnalysis() {
     document.getElementById('agentLog').innerHTML = '';
     document.getElementById('analysisStatus').innerHTML = '<div class="spinner"></div> Starting analysis...';
 
-    for (let i = 0; i < agents.length; i++) {
-        setAgentState(i, 'active');
-        addLog(`Running ${agents[i]} agent...`, 'info');
-        document.getElementById('analysisStatus').innerHTML = `<div style="font-size: 18px;">🤖 ${agents[i].charAt(0).toUpperCase() + agents[i].slice(1)} Agent</div><div style="color: var(--text-muted); margin-top: 8px;">Processing...</div>`;
-        await new Promise(r => setTimeout(r, 400));
-    }
+    const requestedId = currentRfpId;
+    setAgentState(-1, 'waiting');
+    addLog('Analysis requested. Waiting for results.');
 
     try {
-        const res = await fetch(`/api/v1/analyze/sync?rfp_id=${currentRfpId}`, { method: 'POST' });
-        analysisData = await res.json();
-        setAgentState(agents.length, 'completed');
-        addLog('Analysis complete!', 'success');
+        const res = await fetch(`/api/v1/analyze/sync?rfp_id=${requestedId}`, { method: 'POST' });
+        const result = await res.json();
+        if (requestedId !== currentRfpId) throw new Error('Selection changed. Run analysis for the selected document.');
+        if (!res.ok) throw new Error(result.detail || 'Analysis failed.');
+        analysisData = result;
+        const hasErrors = Boolean(result.errors?.length);
+        if (!hasErrors) setAgentState(agents.length, 'completed');
 
         const rfp = rfpList.find(r => r.id === currentRfpId);
         if (rfp) { rfp.status = analysisData.errors?.length > 0 ? 'error' : 'analyzed'; localStorage.setItem('rfpList', JSON.stringify(rfpList)); renderRfpHistory(); }
 
         updateResults(analysisData);
-        document.getElementById('analysisStatus').innerHTML = '<div style="color: var(--success); font-size: 18px;"><i class="fas fa-check-circle"></i> Analysis Complete</div>';
-        if (analysisData.errors?.length > 0) analysisData.errors.forEach(e => addLog(e, 'error'));
-        showToast('Analysis complete!', 'success');
+        const message = hasErrors ? 'Analysis returned errors. Check the agent log.' : 'Analysis complete';
+        document.getElementById('analysisStatus').textContent = message;
+        if (hasErrors) result.errors.forEach(error => addLog(error, 'error'));
+        else addLog(message, 'success');
+        showToast(message, hasErrors ? 'error' : 'success');
     } catch (error) {
-        setAgentState(0, 'error');
         addLog(error.message, 'error');
-        document.getElementById('analysisStatus').innerHTML = `<div style="color: var(--danger);"><i class="fas fa-times-circle"></i> Error: ${error.message}</div>`;
+        document.getElementById('analysisStatus').textContent = 'Error: ' + error.message;
         showToast(error.message, 'error');
     }
 
@@ -190,8 +227,8 @@ function updateResults(data) {
                 <span class="result-score">${val.weighted_score?.toFixed(1) || val.score || 0}/${val.max || 100}</span>
             </div>
             <div class="result-desc" style="font-size: 12px; color: var(--text-muted);">${val.notes || ''}</div>
-            <div style="background: var(--navy); border-radius: 4px; height: 6px; margin-top: 8px; overflow: hidden;">
-                <div style="background: var(--orange); height: 100%; width: ${((val.weighted_score || val.score || 0) / (val.max || 100)) * 100}%;"></div>
+            <div style="background: var(--surface); border-radius: 4px; height: 6px; margin-top: 8px; overflow: hidden;">
+                <div style="background: var(--accent); height: 100%; width: ${((val.weighted_score || val.score || 0) / (val.max || 100)) * 100}%;"></div>
             </div>
         </div>
     `).join('') : '<div style="color: var(--text-muted);">No breakdown available</div>';
@@ -205,10 +242,10 @@ function updateResults(data) {
         ).join('') : '';
 
         return `
-        <div class="result-item" style="margin-bottom: 16px; padding: 16px; background: var(--navy); border-radius: 8px;">
+        <div class="result-item" style="margin-bottom: 16px; padding: 16px; background: var(--surface); border-radius: 8px;">
             <div class="result-header" style="margin-bottom: 8px;">
                 <span class="result-title" style="font-size: 14px; font-weight: 600;">${m.requirement_id}</span>
-                <span class="result-score" style="background: ${m.coverage_score >= 70 ? 'var(--success)' : m.coverage_score >= 40 ? 'var(--orange)' : 'var(--danger)'}; padding: 4px 10px; border-radius: 12px; font-size: 12px;">${m.coverage_score || 0}% match</span>
+                <span class="result-score" style="background: ${m.coverage_score >= 70 ? 'var(--success)' : m.coverage_score >= 40 ? 'var(--accent)' : 'var(--danger)'}; padding: 4px 10px; border-radius: 12px; font-size: 12px;">${m.coverage_score || 0}% match</span>
             </div>
             <div class="result-desc" style="margin-bottom: 10px; line-height: 1.5;">${m.requirement_description}</div>
             ${specs ? `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;">${specs}</div>` : ''}
@@ -221,20 +258,20 @@ function updateResults(data) {
         const bestMatch = m.best_match;
         if (!bestMatch) {
             return `
-            <div class="result-item" style="margin-bottom: 12px; padding: 16px; background: var(--navy); border-radius: 8px; border-left: 3px solid var(--danger);">
-                <div class="result-header"><span class="result-title">${m.requirement_id}</span><span class="result-score" style="color: var(--danger);">No Match</span></div>
+            <div class="result-item" style="margin-bottom: 12px; padding: 16px; background: var(--surface); border-radius: 8px; border-left: 3px solid var(--danger);">
+                <div class="result-header"><span class="result-title">${m.requirement_id}</span><span class="result-score">No Match</span></div>
                 <div class="result-desc">${m.requirement_description}</div>
             </div>`;
         }
         return `
-        <div class="result-item" style="margin-bottom: 12px; padding: 16px; background: var(--navy); border-radius: 8px; border-left: 3px solid ${m.coverage_score >= 70 ? 'var(--success)' : 'var(--orange)'};">
+        <div class="result-item" style="margin-bottom: 12px; padding: 16px; background: var(--surface); border-radius: 8px; border-left: 3px solid ${m.coverage_score >= 70 ? 'var(--success)' : 'var(--accent)'};">
             <div class="result-header" style="margin-bottom: 8px;">
                 <span class="result-title">${m.requirement_id}</span>
                 <span class="result-score">${m.coverage_score || 0}%</span>
             </div>
             <div class="result-desc" style="margin-bottom: 12px;"><strong>Requirement:</strong> ${m.requirement_description}</div>
-            <div style="background: var(--black); padding: 12px; border-radius: 6px;">
-                <div style="font-weight: 600; color: var(--orange); margin-bottom: 6px;">🏭 ${bestMatch.name}</div>
+            <div style="background: var(--background); padding: 12px; border-radius: 6px;">
+                <div style="font-weight: 600; color: var(--accent); margin-bottom: 6px;">${bestMatch.name}</div>
                 <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 12px; color: var(--text-muted);">
                     <div><strong>SKU:</strong> ${bestMatch.sku || 'N/A'}</div>
                     <div><strong>Manufacturer:</strong> ${bestMatch.manufacturer || 'N/A'}</div>
@@ -258,7 +295,7 @@ function updateResults(data) {
                      type === 'warning' ? 'fa-exclamation-triangle' :
                      type === 'danger' ? 'fa-times-circle' : 'fa-info-circle';
         return `
-        <div class="result-item" style="margin-bottom: 10px; padding: 12px 16px; background: var(--navy); border-radius: 6px; border-left: 3px solid var(--${type === 'info' ? 'text-muted' : type});">
+        <div class="result-item" style="margin-bottom: 10px; padding: 12px 16px; background: var(--surface); border-radius: 6px; border-left: 3px solid var(--${type === 'info' ? 'text-muted' : type});">
             <i class="fas ${icon}" style="color: var(--${type === 'info' ? 'text-muted' : type}); margin-right: 10px;"></i>
             ${r}
         </div>`;
@@ -277,15 +314,15 @@ function formatLabel(str) {
 function renderMarkdown(text) {
     if (!text) return '';
     return text
-        .replace(/^### (.*$)/gim, '<h4 style="color: var(--orange); margin: 16px 0 8px 0;">$1</h4>')
-        .replace(/^## (.*$)/gim, '<h3 style="color: var(--orange); margin: 20px 0 10px 0;">$1</h3>')
-        .replace(/^# (.*$)/gim, '<h2 style="color: var(--orange); margin: 24px 0 12px 0;">$1</h2>')
+        .replace(/^### (.*$)/gim, '<h4 style="color: var(--accent); margin: 16px 0 8px 0;">$1</h4>')
+        .replace(/^## (.*$)/gim, '<h3 style="color: var(--accent); margin: 20px 0 10px 0;">$1</h3>')
+        .replace(/^# (.*$)/gim, '<h2 style="color: var(--accent); margin: 24px 0 12px 0;">$1</h2>')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*(.*?)\*/g, '<em>$1</em>')
         .replace(/^\s*[-•]\s+(.*$)/gim, '<li style="margin-left: 20px; margin-bottom: 4px;">$1</li>')
         .replace(/^\|(.*)\|$/gim, (match, content) => {
             const cells = content.split('|').map(c => c.trim());
-            return `<tr>${cells.map(c => `<td style="padding: 8px; border: 1px solid var(--navy);">${c}</td>`).join('')}</tr>`;
+            return `<tr>${cells.map(c => `<td style="padding: 8px; border: 1px solid var(--surface);">${c}</td>`).join('')}</tr>`;
         })
         .replace(/\n/g, '<br>');
 }
@@ -437,7 +474,7 @@ function exportProposalPDF() {
                     margin: 0 auto;
                 }
                 .proposal-header {
-                    border-bottom: 3px solid #ff6500;
+                    border-bottom: 3px solid #111111;
                     padding-bottom: 20px;
                     margin-bottom: 30px;
                     display: flex;
@@ -447,7 +484,7 @@ function exportProposalPDF() {
                 .proposal-logo {
                     font-size: 24pt;
                     font-weight: bold;
-                    color: #ff6500;
+                    color: #111111;
                 }
                 .proposal-logo i { margin-right: 10px; }
                 .proposal-meta { text-align: right; font-size: 10pt; color: #666; }
@@ -458,7 +495,7 @@ function exportProposalPDF() {
                 }
                 .section-title {
                     font-size: 14pt;
-                    color: #ff6500;
+                    color: #111111;
                     border-bottom: 1px solid #ddd;
                     padding-bottom: 8px;
                     margin-bottom: 16px;
@@ -468,7 +505,7 @@ function exportProposalPDF() {
                     color: #333;
                 }
                 .section-content h3, .section-content h4 {
-                    color: #ff6500;
+                    color: #111111;
                     margin: 16px 0 8px 0;
                 }
                 .section-content ul, .section-content ol {
@@ -503,10 +540,10 @@ function exportProposalPDF() {
                     font-size: 9pt;
                     font-weight: 600;
                 }
-                .match-badge.high, .score-badge.high { background: #dcfce7; color: #166534; }
-                .match-badge.medium, .score-badge.medium { background: #fef3c7; color: #92400e; }
-                .match-badge.low, .score-badge.low { background: #fee2e2; color: #991b1b; }
-                .no-match { color: #991b1b; font-style: italic; }
+                .match-badge.high, .score-badge.high { background: #dddddd; color: #111111; }
+                .match-badge.medium, .score-badge.medium { background: #eeeeee; color: #222222; }
+                .match-badge.low, .score-badge.low { background: #fafafa; color: #333333; }
+                .no-match { color: #333333; font-style: italic; }
                 .recommendations-list {
                     list-style: none;
                     padding: 0;
@@ -515,7 +552,7 @@ function exportProposalPDF() {
                     padding: 8px 12px;
                     margin-bottom: 8px;
                     background: #f5f5f5;
-                    border-left: 3px solid #ff6500;
+                    border-left: 3px solid #111111;
                     border-radius: 0 4px 4px 0;
                 }
                 .proposal-footer {
@@ -531,7 +568,7 @@ function exportProposalPDF() {
                     color: #666;
                     font-style: italic;
                 }
-                .footer-note i { margin-right: 6px; color: #ff6500; }
+                .footer-note i { margin-right: 6px; color: #111111; }
                 .footer-summary {
                     display: flex;
                     gap: 20px;
@@ -539,7 +576,7 @@ function exportProposalPDF() {
                 .summary-item {
                     text-align: center;
                     padding: 10px 20px;
-                    background: #fff7ed;
+                    background: #f5f5f5;
                     border-radius: 8px;
                 }
                 .summary-label {
@@ -551,7 +588,7 @@ function exportProposalPDF() {
                     display: block;
                     font-size: 16pt;
                     font-weight: bold;
-                    color: #ff6500;
+                    color: #111111;
                 }
                 @media print {
                     body { padding: 20px; }

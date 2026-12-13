@@ -2,7 +2,6 @@ import re
 from typing import List
 import pdfplumber
 from docx import Document
-from app.config import settings
 
 def _clean_line(line: str) -> str:
     line = line.replace("\xa0", " ")
@@ -83,6 +82,6 @@ def extract_text_from_file(path: str) -> str:
     lower = path.lower()
     if lower.endswith(".pdf"):
         return extract_text_from_pdf(path)
-    if lower.endswith(".docx") or lower.endswith(".doc"):
+    if lower.endswith(".docx"):
         return extract_text_from_docx(path)
-    return extract_text_from_pdf(path)
+    raise ValueError("Expected a PDF or DOCX document")

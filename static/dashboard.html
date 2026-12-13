@@ -16,11 +16,11 @@
             </div>
 
             <div class="nav-section">
-                <div class="nav-label">Main Menu</div>
-                <div class="nav-item active" onclick="showView('upload')"><i class="fas fa-cloud-upload-alt"></i><span>Upload RFP</span></div>
-                <div class="nav-item" onclick="showView('analyze')"><i class="fas fa-robot"></i><span>AI Analysis</span></div>
-                <div class="nav-item" onclick="showView('results')"><i class="fas fa-chart-bar"></i><span>Results</span></div>
-                <div class="nav-item" onclick="showView('proposal')"><i class="fas fa-file-alt"></i><span>Proposal</span></div>
+                <div class="nav-label">Workspace</div>
+                <button class="nav-item active" data-view="upload"><i class="fas fa-cloud-upload-alt"></i><span>Upload RFP</span></button>
+                <button class="nav-item" data-view="analyze"><i class="fas fa-robot"></i><span>AI Analysis</span></button>
+                <button class="nav-item" data-view="results"><i class="fas fa-chart-bar"></i><span>Results</span></button>
+                <button class="nav-item" data-view="proposal"><i class="fas fa-file-alt"></i><span>Proposal</span></button>
             </div>
 
             <div class="nav-section">
@@ -34,17 +34,30 @@
         <main class="main-content">
             <!-- Upload View -->
             <div class="view active" id="view-upload">
-                <div class="page-header"><h1 class="page-title">Upload RFP Document</h1></div>
+                <header class="page-header">
+                    <div>
+                        <h1 class="page-title">Upload RFP</h1>
+                        <p>Extract the text from your document and review it before running AI analysis.</p>
+                    </div>
+                </header>
 
                 <div class="card">
-                    <div class="upload-zone" id="uploadZone">
-                        <i class="fas fa-cloud-upload-alt upload-icon"></i>
-                        <div class="upload-text">Drop your RFP document here</div>
-                        <div class="upload-hint">or click to browse (PDF, DOCX)</div>
-                        <input type="file" id="fileInput" accept=".pdf,.docx,.doc" hidden>
-                    </div>
+                    <input type="file" id="fileInput" accept=".pdf,.docx" hidden>
+                    <button class="upload-zone" id="uploadZone" type="button">
+                        <svg width="112" height="88" viewBox="0 0 112 88" aria-hidden="true">
+                            <path fill="#888888" d="M12 71V21q0-6 6-6h23l10 10h40q6 0 6 6v40Z"/>
+                            <g transform="rotate(-9 56 42)">
+                                <rect x="29" y="7" width="56" height="62" rx="5" fill="#cccccc"/>
+                                <path stroke="#666666" stroke-width="3" stroke-linecap="round" d="M39 18h22M39 26h35"/>
+                            </g>
+                            <path fill="var(--accent)" d="M12 72 6 41q-1-6 5-6h90q6 0 5 6l-6 31q-1 6-7 6H19q-6 0-7-6"/>
+                            <path fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M56 67V46m-9 9 9-9 9 9"/>
+                        </svg>
+                        <span class="upload-text">Drop your RFP here</span>
+                        <span class="upload-hint">or <strong>browse files</strong> on your device</span>
+                    </button>
 
-                    <div class="file-preview hidden" id="filePreview">
+                    <div class="file-preview hidden" aria-live="polite" id="filePreview">
                         <i class="fas fa-file-pdf"></i>
                         <div class="file-info">
                             <div class="file-name" id="fileName">document.pdf</div>
@@ -53,7 +66,8 @@
                         <button class="btn btn-secondary" onclick="clearFile()"><i class="fas fa-times"></i> Remove</button>
                     </div>
 
-                    <div style="margin-top: 24px; text-align: right;">
+                    <div class="upload-actions">
+                        <span>Supported formats &nbsp; PDF, DOCX</span>
                         <button class="btn btn-primary" id="uploadBtn" disabled onclick="uploadFile()"><i class="fas fa-upload"></i> Upload & Extract</button>
                     </div>
                 </div>
@@ -64,7 +78,7 @@
                         <span><i class="fas fa-file-alt"></i> Extracted Text Preview</span>
                         <span class="text-stats" id="textStats" style="font-size: 12px; color: var(--text-muted);"></span>
                     </div>
-                    <div id="extractedTextPreview" style="background: var(--black); padding: 16px; border-radius: 8px; max-height: 400px; overflow-y: auto; font-family: monospace; font-size: 13px; white-space: pre-wrap; line-height: 1.6; color: var(--text);"></div>
+                    <div id="extractedTextPreview" style="background: var(--background); padding: 16px; border-radius: 8px; max-height: 400px; overflow-y: auto; font-family: monospace; font-size: 13px; white-space: pre-wrap; line-height: 1.6; color: var(--text);"></div>
                     <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center;">
                         <div style="color: var(--text-muted); font-size: 13px;">
                             <i class="fas fa-info-circle"></i> Review the extracted text before proceeding to analysis
@@ -79,22 +93,22 @@
             <!-- Analyze View -->
             <div class="view" id="view-analyze">
                 <div class="page-header">
-                    <h1 class="page-title">AI Analysis Pipeline</h1>
+                    <div><h1 class="page-title">AI Analysis</h1><p id="selectedDocument"></p></div>
                     <button class="btn btn-primary" id="analyzeBtn" onclick="runAnalysis()"><i class="fas fa-play"></i> Start Analysis</button>
                 </div>
 
                 <div class="card">
                     <div class="card-title"><i class="fas fa-project-diagram"></i> Agent Pipeline</div>
                     <div class="pipeline-container">
-                        <div class="agent-node waiting" id="agent-parser"><div class="agent-icon">📄</div><div class="agent-name">Parser</div></div>
+                        <div class="agent-node waiting" id="agent-parser"><div class="agent-icon"><i class="fas fa-file-lines"></i></div><div class="agent-name">Parser</div></div>
                         <div class="pipeline-arrow"><i class="fas fa-chevron-right"></i></div>
-                        <div class="agent-node waiting" id="agent-analyzer"><div class="agent-icon">🔍</div><div class="agent-name">Analyzer</div></div>
+                        <div class="agent-node waiting" id="agent-analyzer"><div class="agent-icon"><i class="fas fa-magnifying-glass"></i></div><div class="agent-name">Analyzer</div></div>
                         <div class="pipeline-arrow"><i class="fas fa-chevron-right"></i></div>
-                        <div class="agent-node waiting" id="agent-matcher"><div class="agent-icon">🔗</div><div class="agent-name">Matcher</div></div>
+                        <div class="agent-node waiting" id="agent-matcher"><div class="agent-icon"><i class="fas fa-link"></i></div><div class="agent-name">Matcher</div></div>
                         <div class="pipeline-arrow"><i class="fas fa-chevron-right"></i></div>
-                        <div class="agent-node waiting" id="agent-scorer"><div class="agent-icon">📊</div><div class="agent-name">Scorer</div></div>
+                        <div class="agent-node waiting" id="agent-scorer"><div class="agent-icon"><i class="fas fa-chart-column"></i></div><div class="agent-name">Scorer</div></div>
                         <div class="pipeline-arrow"><i class="fas fa-chevron-right"></i></div>
-                        <div class="agent-node waiting" id="agent-response"><div class="agent-icon">📝</div><div class="agent-name">Response</div></div>
+                        <div class="agent-node waiting" id="agent-response"><div class="agent-icon"><i class="fas fa-pen-to-square"></i></div><div class="agent-name">Response</div></div>
                     </div>
                 </div>
 
@@ -105,7 +119,7 @@
                     </div>
                     <div class="card">
                         <div class="card-title"><i class="fas fa-terminal"></i> Agent Log</div>
-                        <div id="agentLog" style="background: var(--black); padding: 16px; border-radius: 8px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 12px;">
+                        <div id="agentLog" style="background: var(--background); padding: 16px; border-radius: 8px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 12px;">
                             <div style="color: var(--text-muted);">Waiting for analysis to start...</div>
                         </div>
                     </div>
@@ -172,7 +186,7 @@
         </main>
     </div>
 
-    <div class="toast" id="toast"><i class="fas fa-check-circle"></i><span id="toastMessage">Success!</span></div>
+    <div class="toast" id="toast" role="status"><i class="fas fa-check-circle"></i><span id="toastMessage">Success!</span></div>
 
     <script src="/static/js/dashboard.js"></script>
 </body>

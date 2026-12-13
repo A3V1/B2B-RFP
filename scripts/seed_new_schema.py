@@ -17,7 +17,7 @@ import json
 # Add parent directory to path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from app.db.base import SessionLocal
+from app.db.base import SessionLocal, init_db
 from app.db.models import OEMManufacturer, OEMProduct, ProductPricing, TestPricing
 
 
@@ -259,7 +259,10 @@ def seed_oem_products(manufacturer_ids: dict):
         with open(csv_path, newline="", encoding="utf-8") as f:
             reader = csv.DictReader(f)
 
+            existing_skus = {sku for (sku,) in db.query(OEMProduct.sku)}
             for row in reader:
+                if row["sku"] in existing_skus:
+                    continue
                 # Skip comment rows (start with #)
                 if row.get("sku", "").startswith("#"):
                     skipped += 1
@@ -428,6 +431,7 @@ def show_summary():
 
 
 def main():
+    init_db()
     print("=" * 60)
     print("SEEDING NEW DATABASE SCHEMA")
     print("=" * 60)

@@ -2,17 +2,12 @@
 LLM configuration for agents using OpenRouter API.
 Supports multiple models through a unified interface.
 """
-import os
 import httpx
-from dotenv import load_dotenv
+from app.config import settings
 
-load_dotenv()
-
-# OpenRouter configuration
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-DEFAULT_MODEL = "openrouter/fusion"
+DEFAULT_MODEL = settings.OPENROUTER_MODEL
 
 
 class OpenRouterLLM:
@@ -21,7 +16,7 @@ class OpenRouterLLM:
     def __init__(self, model: str = DEFAULT_MODEL, temperature: float = 0.1):
         self.model = model
         self.temperature = temperature
-        self.api_key = OPENROUTER_API_KEY
+        self.api_key = settings.OPENROUTER_API_KEY
 
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY not found in environment variables")

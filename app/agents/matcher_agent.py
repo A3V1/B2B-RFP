@@ -6,10 +6,8 @@ Updated for new schema with OEMProduct and JSON specifications.
 """
 import json
 from typing import Dict, Any, List, Optional
-from sqlalchemy import create_engine, or_, and_
-from sqlalchemy.orm import sessionmaker, joinedload
-import os
-from dotenv import load_dotenv
+from sqlalchemy.orm import joinedload
+from app.db.base import SessionLocal
 
 from .llm import get_analyzer_llm, HumanMessage, SystemMessage
 from .state import RFPState, ComponentMatch, RequirementMatch
@@ -20,15 +18,9 @@ from .logger import (
     log_summary_table, log_section_divider
 )
 
-load_dotenv()
-
 
 def get_db_session():
-    """Get database session."""
-    database_url = os.getenv("DATABASE_URL")
-    engine = create_engine(database_url)
-    Session = sessionmaker(bind=engine)
-    return Session()
+    return SessionLocal()
 
 
 def query_oem_products_for_requirement(session, specs: dict) -> List[dict]:
